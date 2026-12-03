@@ -1,206 +1,197 @@
-# Brik Engine (demo)
-## Open-source Luau 3D engine (API-compatible)
+# Brik
 
-<div style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px;">
-  <img src="repo/example2.gif" alt="Demo gif" width="256"/>
-  <img src="repo/example3.gif" alt="Demo gif" width="256"/>
-  <div style="flex-basis:100%; height:0;"></div> <!-- forces new row -->
-  <img src="repo/example4.gif" alt="Demo gif" style="height:256px; width:auto;">
-</div>
-<img src="repo/example6.gif" alt="Demo gif" width="256"/>
+Brik is a 3D game engine scripted in [Luau](https://luau.org), with an API
+modelled on Roblox so existing Luau code ports with few changes. It runs
+games on your own infrastructure: a dedicated server simulates the world
+and players join it with a lightweight client.
 
-### What is Brik?
-Brik is an open-source game engine powered by Luau. It delivers a sandbox-style API and development model inspired by popular sandbox engines, so existing Luau code runs with minimal changes.
+Brik is in early development. It runs scenes of parts with physics and
+multiplayer; much of the wider Roblox API is still missing (see
+[Not yet supported](#not-yet-supported)).
 
-### Why Brik?
-Brik gives developers full agency over their games - from the code to the engine. Build immersive experiences with a familiar interface while maintaining complete ownership of your platform.
+## Programs
 
-### Example
-
-Create a part in the Workspace, while rotating and cycling its color.
-```lua
--- examples/part_example.lua
-local part = Instance.new("Part") -- Create a part
-part.Anchored = true -- compat
-part.Color = Color3.new(1,0,0) -- Make the part red
-part.Position = Vector3.new(0,2.5,0) -- Position it
-part.Parent = workspace -- Put it into workspace
-
-local rs = game:GetService("RunService")
-local t = 0
-
-rs.RenderStepped:Connect(function(dt)
-	t += dt
-	part.CFrame = CFrame.new(part.Position) * CFrame.Angles(0, t, 0) -- rotate in place with CFrame
-	part.Color = Color3.fromHSV((t*0.2 % 1), 1, 1) -- set part color
-end)
-```
-```
-> ./BrikPlayer.exe examples/part_example.lua
-```
-<img src="repo/example3.gif" alt="Demo gif" width="256"/>
-
-### Compatibility
-
-Brik is currently in demo stage (it implements a limited subset of its planned API), but here is what is supported:
-
-- Basic scene rendering
-  - Lighting, shadows, ambient, skybox
-    - Parts render within `game.Workspace`
-  - Basic camera movement
-  - Based on 'Libre-1' (to change in the future)
-- Standard data types
-  - `CFrame`, `Vector3`, `Color3`, `Random`
-  - `game`, `script`, `workspace`
-- Instance System
-  - Nearly complete Instance API (missing `:WaitForChild()`)
-  - `<instance>.Parent`
-  - `:Destroy()`, `:Clone()`
-- Parts
-  - Implements `BasePart`
-  - `Instance.new("Part")`
-  - `Part.Color`, `Part.Transparency`, `Part.Size`
-  - `Part.Position`, `Part.CFrame`
-  - More support in the future
-- Client-sided services
-  - `Workspace`
-    - `workspace.CurrentCamera`
-    - Default rendering stage
-  - `RunService`
-    - All five standard stages, including `RenderStep` and `HeartBeat`
-    - `game.RunService.RenderStepped:Wait()`, `:Connect()`
-  - `Lighting`
-    - `game.Lighting.Ambient`
-    - `game.Lighting.ShadowSoftness`
-    - `game.Lighting.ClockTime`
-    - `game.Lighting.Brightness`
-  - `game:GetService()`
-- Luau script support
-  - Highly capable 'Hyperball' task scheduler
-  - `RBXScriptSignal`, Event binding, connections
-  - Coroutines, Scripts, LocalScripts
-  - `task.spawn`, `task.wait`, `task.delay`
-  - Luau optimization enabled by default
-- Window handling and fullscreen optimization
----
-
-### To Be Added
-
-Of course, this is just a rendering demo. Brik is extensible and easily supports the additions of new services and features. 
-
-In the next release, we will incorporate `UserInputService` and `StarterPlayer`, turning Brik into an actual interactive engine.
-
-### Platforms
-Brik currently supports Windows, but **can easily be ported anywhere**. The only dependencies are 'raylib' -- and raylib is already cross-platform.
-
-* Windows 7+ (`.exe`)
-  * Standalone executable (BrikPlayer.exe)
-  
-### Future Support
-
-Right now, Brik compatibility is limited. This is currently a demo (not even a release!). In future releases, you can expect the following:
-
-* Physics
-  * Collision events, aspects
-* Mesh support
-* game.Players, Player
-* UserInputService, ContextActionService
-* Image rendering, decals
-* Onscreen GUIs
-* Materials, stronger rendering
-
-And, in the future.
-* Replication support (and Servers)
-
-Brik is on its way to becoming a fully fledged engine -- just like Godot, or Unity, you can transfer your current Lua skills into Brik, and create **games you own.**
-
-### The future of Brik
-
-In future releases, it could be entirely possible to:
-
-* Create a game within the Brik Editor (assets and scripts)
-* Deploy a Brik server (just like a Minecraft server)
-* Implement your own monetization
-* Get the full user experience, and professional game development
-  * No platform dependency
-* Use your own APIs or rewrite the source code
-
-This is entirely feasible, and, in fact, a good point for the existence of Brik. However, what we'd like to implement first is full client compatiblity (proper rendering, APIs). Then, this makes it easier to move on to servers.
-
-And best of all, it is copyright free and open source (Brik is just an environment.) 
-
-### Usage and Documentation
-
-I'll add this ASAP. For building dependencies, use the 'build_dependencies.bat' script, and for building the engine, `build_engine.bat`
-For the .exe, you can specify a path either as the first argument (lua script only), or as ``--path`` (script or folder). 
-BrikPlayer.exe includes three arguments: ``--no-place``, ``--target-fps``, and ``--path``.
-
-``--no-place``: (FLAG) Does not execute the default place initialization script (this includes the Baseplate.)
-``--target-fps``: Strict the FPS to a certain value (default monitor refresh rate)
-``--path``: Path to script
-
-### Multiplayer and physics
-
-Brik builds three programs:
-
-| Program | What it is |
+| Program | Purpose |
 | --- | --- |
-| `BrikPlayer` | The game window. Plays alone, hosts a game you also play in, or joins one. |
-| `BrikServer` | A dedicated server with no window or GPU needs. Builds on Windows and Linux. |
-| `BrikBot` | A headless test player for checking and load-testing servers. |
+| `BrikPlayer` | The game window. Plays a game alone, hosts one you also play in, or joins a server. Windows. |
+| `BrikServer` | Dedicated server with no window or GPU. Windows and Linux. |
+| `BrikBot` | Headless test player for checking and load-testing servers. Windows and Linux. |
 
 ```
-> ./BrikServer --path mygame/ --zone central          # dedicated server
-> ./BrikPlayer --server --path mygame/                # host with a window (you play too)
-> ./BrikPlayer --connect 192.168.1.20                 # join (default port 53640)
-> ./BrikBot --connect 192.168.1.20 --orbit 500        # a test player that flies in circles
+BrikPlayer game.lua                           # play a script on its own
+BrikServer --path game/ --zone central        # dedicated server, every .lua in game/
+BrikPlayer --server --path game/              # host a game with a window and play in it
+BrikPlayer --connect 192.168.1.20             # join a server (default port 53640)
+BrikPlayer --connect 192.168.1.20:4000        # join on another port
+BrikBot --connect 192.168.1.20 --orbit 500    # test player flying a 500-stud circle
 ```
 
-Server options (`--help` lists them all): `--port`, `--max-players`,
-`--stream-radius <studs>` (default 1024; 0 sends everything), `--tick-rate`,
-`--physics-threads` (the server defaults to 0: everything on one core) and
-`--log-level`. Linux builds and Proxmox LXC deployment are covered in
-[brik/deploy/linux](brik/deploy/linux/README.md).
+Every program lists its options with `--help`.
 
-The server runs every script and the physics. It replicates the instance tree
-under `Workspace`, `Lighting` and `ReplicatedStorage` (parts, folders, models
-and attributes; scripts and `ServerStorage` stay on the server):
+### Common options
 
-- Only changes are sent, as they happen, so a large still map costs nothing per tick.
-- Each player is sent the parts within the stream radius of their camera; a
-  part and everything inside it arrive and leave together.
-- Moving parts are sent unreliably at 30 Hz (about 22 bytes each); the first
-  and last move of each burst go reliably. Players render 0.1 s behind the
-  server and interpolate, so motion is smooth.
-- Joining players are sent the map at up to ~720 KB/s rather than all at once.
-- Clients announce their protocol version and get a clear message if it doesn't
-  match; stopping a server (Ctrl+C, SIGTERM) tells everyone it is shutting down.
+| Option | Meaning |
+| --- | --- |
+| `--path <file or folder>` | Run a script, or every `.lua` file in a folder (alphabetical). Repeatable. |
+| `--no-place` | Skip the default baseplate. |
+| `--port <n>` | UDP port (default 53640). |
+| `--max-players <n>` | Player limit when hosting (default 32). |
+| `--stream-radius <studs>` | Players receive parts within this distance of their camera (default 1024; 0 sends everything). |
+| `--physics-threads <n>` | Extra physics threads: 0 keeps physics on the main thread, -1 uses one per spare core. `BrikServer` defaults to 0. |
+| `--tick-rate <n>` | Server simulation frames per second (default 60). |
+| `--zone <name>` | Name shown in log lines, for telling servers apart. |
+| `--log-level <level>` | `debug`, `info`, `warning` or `error` (default `info`). |
 
-Physics uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics). Unanchored
-parts fall and collide; `Anchored`, `CanCollide`, `Shape` and
-`AssemblyLinearVelocity` (alias `Velocity`) can be set from scripts. Gravity is
-196.2 studs/s². `Part.Shape` takes `"Block"`, `"Ball"`, `"Cylinder"` (along X)
-or `"Wedge"` (slope falling towards -Z); `Enum.PartType.<Shape>` written as a
-string is accepted too. See `examples/shapes.lua` and `examples/replication-test.lua`.
+`BrikPlayer` also takes `--target-fps <n>`, and `BrikServer` takes
+`--no-timestamps`.
 
-Not there yet: clients don't run scripts, so there are no `LocalScript`s or
-`RemoteEvent`s, and no `Players` service. There is no authentication: run
-servers only for players you trust.
+### Controls in BrikPlayer
 
-### Licenses
-This project uses:
+WASD moves the camera, E and Q move up and down, and holding the right mouse
+button looks around. In multiplayer, F or a left click throws a block.
 
-- Luau, licensed under the MIT License.  
-  Copyright (c) 2025 Roblox Corporation.  
-- raylib, licensed under the zlib/libpng License.  
-  Copyright (c) 2013-2025 Ramon Santamaria and contributors.
-- Jolt Physics, licensed under the MIT License.  
-  Copyright (c) 2021 Jorrit Rouwe.
-- ENet, licensed under the MIT License.  
-  Copyright (c) 2002-2024 Lee Salzman.
+## Scripting
 
-### Legal Notice
-> Brik is an independent open-source project. It is not affiliated with or sponsored by any commercial platform. All names and references are for interoperability only. Brik uses no proprietary source code or assets; the open-source libraries it includes are listed above.
+Scripts are Luau and run on the server (or in `BrikPlayer` when playing
+alone). Supported so far:
 
----
-##### "BRIK IS JUST AN ENVIRONMENT"
+- **Globals:** `game`, `workspace`, `script`, `Instance.new`, `print`,
+  `task.spawn`, `task.wait`, `task.delay`
+- **Data types:** `Vector3`, `CFrame`, `Color3`, `Random`
+- **Services:** `Workspace` (with `CurrentCamera`), `RunService`, `Lighting`
+  (`ClockTime`, `Brightness`, `Ambient`), `ReplicatedStorage` and
+  `ServerStorage`, through `game:GetService` and `game:FindService`
+- **Classes:** `Part`, `Folder`, `Model`, `Script`, `LocalScript`, `Camera`
+- **Instances:** `Name`, `Parent`, `ClassName`, `Destroy`, `Clone`,
+  `ClearAllChildren`, `GetChildren`, `GetDescendants`, `GetFullName`, `IsA`,
+  `IsAncestorOf`, `IsDescendantOf`, `FindFirstChild`, `FindFirstChildOfClass`,
+  `FindFirstChildWhichIsA`, `FindFirstAncestor` (and its `OfClass` and
+  `WhichIsA` forms), `SetAttribute`, `GetAttribute` and `GetAttributes`
+- **Parts:** `CFrame`, `Position`, `Orientation`, `Size`, `Color`,
+  `Transparency`, `Anchored`, `CanCollide`, `AssemblyLinearVelocity` (alias
+  `Velocity`) and `Shape`: `"Block"`, `"Ball"`, `"Cylinder"` (along X) or
+  `"Wedge"` (sloping down towards -Z). There is no `Enum` library yet, so
+  `Shape` takes the item name as a string.
+- **RunService events:** `PreRender` (`RenderStepped`), `PreAnimation`,
+  `PreSimulation` (`Stepped`), `PostSimulation` and `Heartbeat`, with
+  `Connect`, `Once` and `Wait`
+
+`examples/` has working scripts, including `shapes.lua` and
+`replication-test.lua`.
+
+## Physics
+
+Physics uses [Jolt](https://github.com/jrouwe/JoltPhysics). Unanchored parts
+fall, collide and come to rest; anchored parts stay put, and push other
+parts aside when a script moves them. Gravity is 196.2 studs/s², as in
+Roblox. Only the server (or a player running alone) simulates; clients show
+the result.
+
+## Multiplayer
+
+The server runs every script and the physics, and replicates the instance
+tree under `Workspace`, `Lighting` and `ReplicatedStorage`: parts, folders,
+models and attributes. Scripts and everything in `ServerStorage` stay on the
+server.
+
+It is built for large maps and slow connections:
+
+- **Changes only.** Each change is recorded as it happens, so a large map
+  that isn't moving costs nothing per tick.
+- **Streaming.** Each player receives the parts within the stream radius of
+  their camera. A part and everything inside it arrive and leave together.
+- **Compact motion.** Moving parts are sent 30 times a second over UDP at
+  about 22 bytes each. The first and last move of each burst are sent
+  reliably, so nothing comes to rest out of place.
+- **Smooth clients.** Players render 0.1 s behind the server and
+  interpolate between updates.
+- **Paced joins.** A new player receives the map at up to about 720 KB/s
+  rather than all at once.
+- **Clean handshakes.** A client on a different protocol version is told to
+  update, and stopping a server (Ctrl+C or SIGTERM) tells every player it is
+  shutting down.
+
+Players currently appear as a sphere with an arrow showing where they look.
+There is no authentication: only run servers for players you trust.
+
+In testing, one server with about 1,000 parts and 30 `BrikBot` players used
+3% of one desktop CPU core and 10 MB of memory. The server logs its player
+count, instance count and bandwidth every minute.
+
+## Building
+
+### Windows (all three programs)
+
+Needs Visual Studio 2022 with the C++ workload, and CMake.
+
+```
+brik\build_dependencies.bat     # once: builds Luau into third_party\vendor
+brik\build_engine.bat           # builds and installs to brik\dist
+brik\build_engine.bat -no-clean # rebuilds without starting over
+```
+
+`BrikPlayer.exe` needs the Visual C++ 2015-2022 runtime. Ship
+`vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll` next to it, or
+have players install the Microsoft Visual C++ Redistributable.
+
+### Linux (BrikServer and BrikBot)
+
+Needs `build-essential` and `cmake` (`ninja-build` optional).
+
+```
+brik/build_server_linux.sh      # -> brik/dist-linux/BrikServer and BrikBot
+```
+
+The result is a single static executable that runs on any x86-64
+distribution.
+
+### CPU support
+
+Builds target SSE4.2 and avoid AVX and AVX2, so they run on processors from
+about 2009 onwards, including Sandy Bridge-era Xeons and low-end PCs.
+Configure with `-DBRIK_PORTABLE_CPU=OFF` to allow newer instructions.
+
+## Running servers
+
+[brik/deploy/linux](brik/deploy/linux/README.md) covers running one server
+per zone under systemd, for example in Proxmox LXC containers: an install
+script, a `brik-zone@` service, per-zone settings and sizing notes.
+
+Players must be able to reach each server's UDP port. On a home connection
+that means forwarding UDP 53640 (or your `--port`) on the router to the
+server's machine.
+
+## Not yet supported
+
+- Client-side scripting: `LocalScript`s don't run on clients yet, and there
+  are no `ModuleScript`s, `RemoteEvent`s or `RemoteFunction`s
+- `Players`, characters, `UserInputService`, `TweenService`, `Sound`,
+  `ClickDetector`, `ProximityPrompt` and GUIs
+- `MeshPart`, materials, textures and decals
+- `Enum`, `WaitForChild` and `Changed` events
+- Moving players between servers
+- Authentication
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `brik/bootstrap` | Engine core: instances, services, the Luau scheduler and API, the renderer and the entry points |
+| `brik/core` | Data types and logging |
+| `brik/subsystems/physics` | Jolt integration |
+| `brik/subsystems/networking` | Transport, wire protocol and replication |
+| `brik/deploy/linux` | systemd and LXC deployment files |
+| `brik/luau`, `brik/third_party` | Luau, raylib, Jolt and ENet |
+| `examples` | Example scripts |
+
+## Licences
+
+Brik is released under the MIT License; see [LICENSE](LICENSE). It includes:
+
+- Luau, MIT License. Copyright (c) 2025 Roblox Corporation.
+- raylib, zlib/libpng License. Copyright (c) 2013-2025 Ramon Santamaria and contributors.
+- Jolt Physics, MIT License. Copyright (c) 2021 Jorrit Rouwe.
+- ENet, MIT License. Copyright (c) 2002-2024 Lee Salzman.
+
+Brik is an independent project, not affiliated with or endorsed by Roblox
+Corporation. Roblox API names are used only for compatibility.
