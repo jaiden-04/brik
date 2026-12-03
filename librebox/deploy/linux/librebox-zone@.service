@@ -1,0 +1,30 @@
+# One Librebox zone server. The instance name is the zone:
+#   systemctl enable --now librebox-zone@dovedale-central
+# reads /etc/librebox/dovedale-central.env and runs from /srv/librebox/dovedale-central.
+[Unit]
+Description=Librebox zone server (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=librebox
+Group=librebox
+EnvironmentFile=/etc/librebox/%i.env
+WorkingDirectory=/srv/librebox/%i
+# journald already timestamps each line.
+ExecStart=/opt/librebox/LibreboxServer --zone %i --no-timestamps $LIBREBOX_ARGS
+# SIGTERM lets the server disconnect players before exiting.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/librebox/%i
+
+[Install]
+WantedBy=multi-user.target
