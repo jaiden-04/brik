@@ -3,7 +3,7 @@
 #include <memory>
 
 CameraGame::CameraGame(std::string name) : Instance(std::move(name), InstanceClass::Camera) {
-    LOGI("CameraGame created");
+    LOGD("CameraGame created");
 }
 CameraGame::~CameraGame() = default;
 

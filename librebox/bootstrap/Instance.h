@@ -8,6 +8,7 @@
 #include <functional>
 #include <type_traits>
 #include <utility>
+#include <cstdint>
 
 // Raylib
 #include <raylib.h>
@@ -15,7 +16,36 @@
 // Forward declare Lua to avoid coupling headers to Lua includes
 struct lua_State;
 
-enum class InstanceClass { Game, Workspace, Part, Script, LocalScript, Folder, Camera, RunService, Lighting, Unknown };
+enum class InstanceClass {
+    Game, Workspace, Part, Script, LocalScript, Folder, Camera, RunService, Lighting,
+    Model, ReplicatedStorage, ServerStorage, Unknown
+};
+
+// A property the server replicates. The values are part of the wire protocol,
+// and each is a bit in Instance::ChangedProps, so they must stay below 64.
+enum class Prop : uint8_t {
+    Name = 0,
+    Parent = 1,
+    Attributes = 2,
+    // BasePart
+    CFrame = 8,
+    Size = 9,
+    Color = 10,
+    Transparency = 11,
+    Anchored = 12,
+    CanCollide = 13,
+    Shape = 14,
+    CastShadow = 15,
+    Reflectance = 16,
+    // Lighting
+    ClockTime = 32,
+    Brightness = 33,
+    Ambient = 34,
+};
+
+constexpr uint64_t PropBit(Prop prop) {
+    return uint64_t{1} << static_cast<uint8_t>(prop);
+}
 using Attribute = std::variant<bool,double,std::string,::Vector3,::Color>;
 
 struct Instance : std::enable_shared_from_this<Instance> {
@@ -26,6 +56,25 @@ struct Instance : std::enable_shared_from_this<Instance> {
     std::vector<std::shared_ptr<Instance>> Children;
     std::unordered_map<std::string, std::shared_ptr<Instance>> ChildrenByName;
     bool Alive{ true };
+
+    // Replication id assigned by the server (0 = not replicated yet)
+    uint32_t NetId{ 0 };
+
+    // -------- change tracking (for replication) --------
+    // Properties changed since the server last sent this instance.
+    uint64_t ChangedProps{ 0 };
+    // Set by the replication server; called the first time a replicated
+    // instance changes in a tick. Null everywhere else, so tracking is free.
+    using ChangeHook = void (*)(Instance&);
+    static ChangeHook changeHook;
+
+    // Call after changing a replicated property. Only instances the server has
+    // already sent are tracked; new ones are sent whole anyway.
+    void MarkChanged(Prop prop) {
+        if (NetId == 0 || changeHook == nullptr) return;
+        if (ChangedProps == 0) changeHook(*this);
+        ChangedProps |= PropBit(prop);
+    }
 
     // Attributes
     std::unordered_map<std::string, Attribute> Attributes;

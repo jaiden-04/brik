@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <unordered_map>
 
+Instance::ChangeHook Instance::changeHook = nullptr;
+
 // -------- ctors --------
 Instance::Instance(std::string name, InstanceClass c) : Name(std::move(name)), Class(c) {}
 Instance::~Instance() = default;
@@ -19,6 +21,9 @@ static const char* ToClassName(InstanceClass c) {
         case InstanceClass::Camera:      return "Camera";
         case InstanceClass::RunService:  return "RunService";
         case InstanceClass::Lighting:    return "Lighting";
+        case InstanceClass::Model:       return "Model";
+        case InstanceClass::ReplicatedStorage: return "ReplicatedStorage";
+        case InstanceClass::ServerStorage: return "ServerStorage";
         default:                         return "Unknown";
     }
 }
@@ -27,7 +32,8 @@ static const char* ToClassName(InstanceClass c) {
 void Instance::SetAttribute(const std::string& name, const Attribute& value) {
     if (name.empty()) return;
     Attributes[name] = value;
-    LOGI("SetAttribute: %s.%s", Name.c_str(), name.c_str());
+    MarkChanged(Prop::Attributes);
+    LOGD("SetAttribute: %s.%s", Name.c_str(), name.c_str());
 }
 std::optional<Attribute> Instance::GetAttribute(const std::string& name) const {
     auto it = Attributes.find(name);
@@ -99,7 +105,7 @@ void Instance::SetParent(const std::shared_ptr<Instance>& parent) {
 void Instance::Destroy() {
     if (!Alive) return;
     Alive = false;
-    LOGI("Instance::Destroy '%s'", Name.c_str());
+    LOGD("Instance::Destroy '%s'", Name.c_str());
 
     auto self = shared_from_this();
 
@@ -161,6 +167,8 @@ std::shared_ptr<Instance> Instance::Clone() const {
         dst->Name       = src->Name;
         dst->Class      = src->Class;
         dst->Alive      = true;
+        dst->NetId      = 0;
+        dst->ChangedProps = 0;
         dst->Attributes = src->Attributes;
 
         map.emplace(src, dst);
@@ -196,6 +204,7 @@ void Instance::SetName(const std::string& newName) {
         p->ChildrenByName[newName] = shared_from_this();
     }
     Name = newName;
+    MarkChanged(Prop::Name);
 }
 
 std::string Instance::GetFullName() const {
@@ -334,7 +343,7 @@ std::unordered_map<std::string, Instance::TypeInfo>& Instance::types()
 }
 
 std::shared_ptr<Instance> Instance::New(const std::string& typeName) {
-    LOGI("Instance::New('%s')", typeName.c_str());
+    LOGD("Instance::New('%s')", typeName.c_str());
     auto it = types().find(typeName);
     if (it != types().end()) return (it->second.factory)();
     LOGW("Instance::New: unknown type '%s'", typeName.c_str());

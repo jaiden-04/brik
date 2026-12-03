@@ -9,6 +9,8 @@
 #include <cfloat>
 #include <unordered_map>
 #include <cstdint>
+#include <cstring>
+#include <vector>
 #include "bootstrap/Game.h"
 #include "bootstrap/instances/InstanceTypes.h"
 #include "bootstrap/instances/BasePart.h"      // for CF
@@ -364,6 +366,102 @@ static Shader gLitShader   = {0};
 static Shader gLitShaderInst = {0};
 static Shader gSkyShader   = {0};
 static Model  gPartModel   = {0}; // cube model used for parts
+// Unit-size models (scaled by Size) for each PartShape, indexed by its value.
+static Model  gShapeModels[4] = { {0},{0},{0},{0} };
+static constexpr int kShapeCount = 4;
+
+static const Mesh& ShapeMesh(PartShape shape) {
+    int index = static_cast<int>(shape);
+    if (index < 0 || index >= kShapeCount || gShapeModels[index].meshCount == 0)
+        index = static_cast<int>(PartShape::Block);
+    return gShapeModels[index].meshes[0];
+}
+
+static const Model& ShapeModel(PartShape shape) {
+    int index = static_cast<int>(shape);
+    if (index < 0 || index >= kShapeCount || gShapeModels[index].meshCount == 0)
+        index = static_cast<int>(PartShape::Block);
+    return gShapeModels[index];
+}
+
+// Builds a mesh from triangles, turning each so it faces away from a point
+// inside the (convex) shape.
+struct MeshBuilder {
+    std::vector<float> vertices, normals, texcoords;
+    Vector3 inside{0, 0, 0};
+
+    void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc) {
+        Vector3 faceNormal = Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a));
+        Vector3 center = Vector3Scale(Vector3Add(Vector3Add(a, b), c), 1.0f / 3.0f);
+        if (Vector3DotProduct(faceNormal, Vector3Subtract(center, inside)) < 0) {
+            std::swap(b, c);
+            std::swap(nb, nc);
+        }
+        for (const Vector3* v : {&a, &b, &c}) {
+            vertices.insert(vertices.end(), {v->x, v->y, v->z});
+            texcoords.insert(texcoords.end(), {v->x + 0.5f, v->y + 0.5f});
+        }
+        for (const Vector3* n : {&na, &nb, &nc}) normals.insert(normals.end(), {n->x, n->y, n->z});
+    }
+
+    void FlatTri(Vector3 a, Vector3 b, Vector3 c) {
+        Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a)));
+        Vector3 center = Vector3Scale(Vector3Add(Vector3Add(a, b), c), 1.0f / 3.0f);
+        if (Vector3DotProduct(n, Vector3Subtract(center, inside)) < 0) n = Vector3Negate(n);
+        Tri(a, b, c, n, n, n);
+    }
+
+    void FlatQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
+        FlatTri(a, b, c);
+        FlatTri(a, c, d);
+    }
+
+    Mesh Build() {
+        Mesh mesh = {0};
+        mesh.vertexCount = static_cast<int>(vertices.size() / 3);
+        mesh.triangleCount = mesh.vertexCount / 3;
+        mesh.vertices = static_cast<float*>(MemAlloc(static_cast<unsigned>(vertices.size() * sizeof(float))));
+        mesh.normals = static_cast<float*>(MemAlloc(static_cast<unsigned>(normals.size() * sizeof(float))));
+        mesh.texcoords = static_cast<float*>(MemAlloc(static_cast<unsigned>(texcoords.size() * sizeof(float))));
+        std::memcpy(mesh.vertices, vertices.data(), vertices.size() * sizeof(float));
+        std::memcpy(mesh.normals, normals.data(), normals.size() * sizeof(float));
+        std::memcpy(mesh.texcoords, texcoords.data(), texcoords.size() * sizeof(float));
+        UploadMesh(&mesh, false);
+        return mesh;
+    }
+};
+
+// Cylinder of length 1 along X and diameter 1, like a Cylinder part.
+static Mesh GenPartCylinderMesh(int slices) {
+    MeshBuilder b;
+    const Vector3 left{-1, 0, 0}, right{1, 0, 0};
+    for (int i = 0; i < slices; ++i) {
+        float a0 = 2.0f * PI * i / slices, a1 = 2.0f * PI * (i + 1) / slices;
+        Vector3 n0{0, std::cos(a0), std::sin(a0)}, n1{0, std::cos(a1), std::sin(a1)};
+        Vector3 l0{-0.5f, 0.5f * n0.y, 0.5f * n0.z}, l1{-0.5f, 0.5f * n1.y, 0.5f * n1.z};
+        Vector3 r0{0.5f, l0.y, l0.z}, r1{0.5f, l1.y, l1.z};
+        b.Tri(l0, r0, r1, n0, n0, n1);
+        b.Tri(l0, r1, l1, n0, n1, n1);
+        b.Tri(Vector3{-0.5f, 0, 0}, l0, l1, left, left, left);
+        b.Tri(Vector3{0.5f, 0, 0}, r0, r1, right, right, right);
+    }
+    return b.Build();
+}
+
+// Wedge in a unit box: full bottom and back (+Z) faces, sloping down to -Z.
+static Mesh GenPartWedgeMesh() {
+    MeshBuilder b;
+    b.inside = Vector3{0, -0.25f, 0.25f};
+    const float h = 0.5f;
+    Vector3 bfl{-h, -h, -h}, bfr{h, -h, -h}, bbl{-h, -h, h}, bbr{h, -h, h};
+    Vector3 tbl{-h, h, h}, tbr{h, h, h};
+    b.FlatQuad(bfl, bfr, bbr, bbl); // bottom
+    b.FlatQuad(bbl, bbr, tbr, tbl); // back
+    b.FlatQuad(bfl, bfr, tbr, tbl); // slope
+    b.FlatTri(bfl, bbl, tbl);       // left
+    b.FlatTri(bfr, bbr, tbr);       // right
+    return b.Build();
+}
 static Model  gSkyModel    = {0};
 static Material gPartMatInst = {0};
 static RenderTexture2D gShadowMapCSM[3] = { {0},{0},{0} };
@@ -717,6 +815,18 @@ static void EnsureShaders() {
         gPartModel.materials[0].shader = gLitShader; // bind lit+shadow shader for non-instanced path
     }
 
+    // Shared models for each part shape (unit size, scaled by Size)
+    if (gShapeModels[0].meshCount == 0) {
+        gShapeModels[static_cast<int>(PartShape::Block)] = gPartModel;
+        Mesh meshes[] = {GenMeshSphere(0.5f, 16, 24), GenPartCylinderMesh(24), GenPartWedgeMesh()};
+        PartShape shapes[] = {PartShape::Ball, PartShape::Cylinder, PartShape::Wedge};
+        for (int i = 0; i < 3; ++i) {
+            Model& model = gShapeModels[static_cast<int>(shapes[i])];
+            model = LoadModelFromMesh(meshes[i]);
+            model.materials[0].shader = gLitShader;
+        }
+    }
+
     // Sky cube
     if (gSkyModel.meshCount == 0) {
         Mesh cubeMesh = GenMeshCube(1.0f, 1.0f, 1.0f);
@@ -812,7 +922,7 @@ void RenderFrame(Camera3D& camera) {
 
     if (ws) {
         for (const auto& p : ws->parts) {
-            if (!p || !p->Alive) continue;
+            if (!p || !p->Alive || p->HiddenLocally) continue;
 
             // CF position
             Vector3 pos = p->CF.p.toRay();
@@ -866,10 +976,14 @@ void RenderFrame(Camera3D& camera) {
     }
 
     // Build instance transforms for shadow casters (include opaques and transparents)
-    std::vector<Matrix> shadowXforms;
-    shadowXforms.reserve(opaques.size() + transparents.size());
-    for (auto& p : opaques) shadowXforms.push_back(BuildInstanceMatrix(p->CF, p->Size));
-    for (auto& it : transparents) shadowXforms.push_back(BuildInstanceMatrix(it.p->CF, it.p->Size));
+    std::vector<Matrix> shadowXforms[kShapeCount]; // one list per PartShape
+    auto addShadowCaster = [&](const std::shared_ptr<Part>& p) {
+        int shape = static_cast<int>(p->Shape);
+        if (shape < 0 || shape >= kShapeCount) shape = static_cast<int>(PartShape::Block);
+        shadowXforms[shape].push_back(BuildInstanceMatrix(p->CF, p->Size));
+    };
+    for (auto& p : opaques) addShadowCaster(p);
+    for (auto& it : transparents) addShadowCaster(it.p);
 
     for (int i=0;i<3;i++){
         BeginTextureMode(gShadowMapCSM[i]);
@@ -885,12 +999,13 @@ void RenderFrame(Camera3D& camera) {
                 rlDisableBackfaceCulling();
 
                 // Cast shadows from both opaque and transparent geometry (as solid)
-                if (!shadowXforms.empty()) {
-                    // color doesn't matter; depth-only framebuffer will use depth
-                    // ensure instanced material shader is active for drawing instanced meshes
+                // color doesn't matter; depth-only framebuffer will use depth
+                for (int shape = 0; shape < kShapeCount; ++shape) {
+                    auto& xforms = shadowXforms[shape];
+                    if (xforms.empty()) continue;
                     gPartMatInst.shader = gLitShaderInst;
                     gPartMatInst.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
-                    DrawMeshInstanced(gPartModel.meshes[0], gPartMatInst, shadowXforms.data(), (int)shadowXforms.size());
+                    DrawMeshInstanced(ShapeMesh(static_cast<PartShape>(shape)), gPartMatInst, xforms.data(), (int)xforms.size());
                 }
 
                 // re-enable culling to previous state
@@ -1010,8 +1125,7 @@ void RenderFrame(Camera3D& camera) {
     SetPerFrame(gLitShaderInst, true);
 
     // --- Opaques: batch by color -> instanced draws ---
-    std::unordered_map<uint32_t, std::vector<Matrix>> batches;
-    batches.reserve(64);
+    std::unordered_map<uint32_t, std::vector<Matrix>> batches[kShapeCount]; // per PartShape
 
     auto pack = [](unsigned r,unsigned g,unsigned b,unsigned a)->uint32_t{
         return (r<<24) | (g<<16) | (b<<8) | a;
@@ -1020,23 +1134,26 @@ void RenderFrame(Camera3D& camera) {
     for (auto& p : opaques) {
         Color c = ToRaylibColor(p->Color, 1.0f);
         uint32_t key = pack(c.r,c.g,c.b,c.a);
-        batches[key].push_back(BuildInstanceMatrix(p->CF, p->Size));
+        int shape = static_cast<int>(p->Shape);
+        if (shape < 0 || shape >= kShapeCount) shape = static_cast<int>(PartShape::Block);
+        batches[shape][key].push_back(BuildInstanceMatrix(p->CF, p->Size));
     }
 
-    // Use instanced material/shader for opaque batches
-    if (!batches.empty()) {
-        // Ensure instanced material uses our instanced shader
+    // Use instanced material/shader for opaque batches (one pass per mesh)
+    auto drawBatches = [&](auto& batchMap, const Mesh& mesh) {
+        if (batchMap.empty()) return;
         gPartMatInst.shader = gLitShaderInst;
-
-        for (auto& kv : batches) {
+        for (auto& kv : batchMap) {
             auto &xforms = kv.second;
             if (xforms.empty()) continue;
             uint32_t key = kv.first;
             Color c = { (unsigned char)(key>>24), (unsigned char)(key>>16), (unsigned char)(key>>8), (unsigned char)(key&0xFF) };
             gPartMatInst.maps[MATERIAL_MAP_DIFFUSE].color = c;
-            DrawMeshInstanced(gPartModel.meshes[0], gPartMatInst, xforms.data(), (int)xforms.size());
+            DrawMeshInstanced(mesh, gPartMatInst, xforms.data(), (int)xforms.size());
         }
-    }
+    };
+    for (int shape = 0; shape < kShapeCount; ++shape)
+        drawBatches(batches[shape], ShapeMesh(static_cast<PartShape>(shape)));
 
     // Transparencies (sorted back-to-front)
     std::sort(transparents.begin(), transparents.end(),
@@ -1048,7 +1165,7 @@ void RenderFrame(Camera3D& camera) {
         Vector3 pos = it.p->CF.p.toRay();
         Vector3 axis; float angleDeg;
         CFrameToAxisAngle(it.p->CF, axis, angleDeg);
-        DrawModelEx(gPartModel, pos, axis, angleDeg, it.p->Size, c);
+        DrawModelEx(ShapeModel(it.p->Shape), pos, axis, angleDeg, it.p->Size, c);
     }
     rlEnableDepthMask();
     EndBlendMode();
@@ -1068,6 +1185,12 @@ void ShutdownRendererShadowResources(){
         if (gShadowMapCSM[i].id) { UnloadShadowmapRenderTexture(gShadowMapCSM[i]); gShadowMapCSM[i] = {0}; }
     }
     if (gSkyModel.meshCount) { UnloadModel(gSkyModel); gSkyModel = {0}; }
+    for (int shape = 0; shape < kShapeCount; ++shape) {
+        // The Block slot shares gPartModel, which is unloaded below.
+        if (shape != static_cast<int>(PartShape::Block) && gShapeModels[shape].meshCount)
+            UnloadModel(gShapeModels[shape]);
+        gShapeModels[shape] = {0};
+    }
     if (gPartModel.meshCount){ UnloadModel(gPartModel); gPartModel = {0}; }
     if (gPartMatInst.shader.id){ UnloadMaterial(gPartMatInst); gPartMatInst = {0}; }
     if (gSkyShader.id) { UnloadShader(gSkyShader); gSkyShader = {0}; }

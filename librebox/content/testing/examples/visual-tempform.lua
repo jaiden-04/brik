@@ -13,6 +13,7 @@ local SCROLL_SPEED = 0.5
 -- Base part
 local base = Instance.new("Part")
 base.Size = Vector3.new(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE)
+base.Anchored = true
 base.Parent = workspace
 
 -- Build grid

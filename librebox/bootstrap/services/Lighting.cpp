@@ -21,11 +21,20 @@ bool Lighting::LuaGet(lua_State* L, const char* k) const {
     return false;
 }
 bool Lighting::LuaSet(lua_State* L, const char* k, int idx) {
-    if (!strcmp(k,"Brightness")) { Brightness = (float)luaL_checknumber(L, idx); return true; }
-    if (!strcmp(k,"ClockTime")) { ClockTime = (float)luaL_checknumber(L, idx); return true; }
+    if (!strcmp(k,"Brightness")) {
+        Brightness = (float)luaL_checknumber(L, idx);
+        MarkChanged(Prop::Brightness);
+        return true;
+    }
+    if (!strcmp(k,"ClockTime")) {
+        ClockTime = (float)luaL_checknumber(L, idx);
+        MarkChanged(Prop::ClockTime);
+        return true;
+    }
     if (!strcmp(k,"Ambient")) {
         const auto* c = lb::check<Color3>(L, idx);
         Ambient = { c->r, c->g, c->b };
+        MarkChanged(Prop::Ambient);
         return true;
     }
     // add others

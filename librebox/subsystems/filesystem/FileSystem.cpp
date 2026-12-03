@@ -6,7 +6,7 @@
 namespace fsys {
 
 std::string ReadFileToString(const std::string& path) {
-    LOGI("ReadFileToString: opening '%s'", path.c_str());
+    LOGD("ReadFileToString: opening '%s'", path.c_str());
     std::ifstream file(path);
     if (!file.is_open()) {
         LOGE("ReadFileToString: failed to open '%s'", path.c_str());
@@ -15,7 +15,7 @@ std::string ReadFileToString(const std::string& path) {
     std::stringstream buffer;
     buffer << file.rdbuf();
     auto s = buffer.str();
-    LOGI("ReadFileToString: read %zu bytes from '%s'", s.size(), path.c_str());
+    LOGD("ReadFileToString: read %zu bytes from '%s'", s.size(), path.c_str());
     return s;
 }
 

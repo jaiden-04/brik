@@ -1,22 +1,25 @@
+// LibreboxPlayer: the windowed executable. Plays standalone, hosts a game it
+// also plays in (--server), or joins one (--connect). Dedicated servers use
+// LibreboxServer (server_main.cpp) instead, which has no window or renderer.
 #include <raylib.h>
-#include "Renderer.h"
 #include "raymath.h"
+#include "Renderer.h"
 #include "Game.h"
-#include "bootstrap/instances/Script.h"
+#include "bootstrap/CrashHandler.h"
+#include "bootstrap/EngineHost.h"
 #include "core/logging/Logging.h"
-#include "subsystems/filesystem/FileSystem.h"
+#include "core/runtime/Clock.h"
 #include "instances/InstanceTypes.h"
-#include "services/RunService.h"
-#include "services/Lighting.h"
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <string>
-#include <vector>
+#include "subsystems/networking/Replication.h"
 #include "icon.h"
 #include "icon_ico_file.h"
-#include "place_file.h"
 #include "preloaded_scripts.h"
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
 
 // avoid Win32 name collisions
 #define WIN32_LEAN_AND_MEAN
@@ -32,17 +35,20 @@ static Camera3D g_camera{};
 // yaw/pitch state
 static float gYaw = 0.0f;
 static float gPitch = 0.0f;
-static bool gAnglesInit = false;
+static bool gMouseLook = false;
+static Vector2 gMouseLookAnchor{0.0f, 0.0f};
+constexpr float MOUSE_LOOK_SENSITIVITY = 0.003f; // radians per pixel
 static int gTargetFPS = 0;
-static std::vector<std::string> gPaths;
-static bool gNoPlace = false;
-static bool args = false;
+static engine::Options gOptions;
 
-static void PhysicsSimulation() {
-    // stub
+// raylib's own messages go through the engine logger so they look the same.
+static void RaylibLog(int level, const char* fmt, va_list args) {
+    logging::Level mapped = level >= LOG_ERROR ? logging::Level::Error
+                          : level == LOG_WARNING ? logging::Level::Warning
+                          : level <= LOG_DEBUG ? logging::Level::Debug
+                          : logging::Level::Info;
+    logging::VLog(mapped, fmt, args);
 }
-
-static void Cleanup();
 
 static int LoaderMenu(int padding = 38, int gap = 10,
                       int headerHeight = 90, int instrToOptionsGap = 100) {
@@ -70,7 +76,7 @@ static int LoaderMenu(int padding = 38, int gap = 10,
 
         // instructions
         int instrY = headerHeight + 20;
-        DrawText("WASD to move, Arrow keys rotate", padding, instrY, 20, GRAY);
+        DrawText("WASD to move, E/Q up/down, hold right mouse to look", padding, instrY, 20, GRAY);
         DrawText("Use UP/DOWN to select, ENTER or (1-4) to confirm", padding, instrY + 30, 20, GRAY);
         DrawText("Press F11 to full-screen in-game", padding, instrY + 60, 20, GRAY);
 
@@ -102,42 +108,11 @@ static int LoaderMenu(int padding = 38, int gap = 10,
     return choice;
 }
 
-static void Stage_ConfigInitialization() {
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
-    std::atexit(&Cleanup);
-    LOGI("Loaded configuration");
-}
-
-static void LoadAndScheduleScript(const std::string& name, const std::string& path) {
-    auto script = std::make_shared<Script>(name, fsys::ReadFileToString(path));
-    if (g_game && g_game->workspace) {
-        script->SetParent(g_game->workspace);
-    }
-    script->Schedule();
-    LOGI("Scheduled script: %s", path.c_str());
-}
-
-static bool Preflight_ValidatePaths() {
-    if (gPaths.empty()) return true;
-    namespace fs = std::filesystem;
-    for (const auto& pathStr : gPaths) {
-        fs::path p(pathStr);
-        if (!fs::exists(p)) {
-            if (p.has_extension()) {
-                LOGE("Script file not found: %s", pathStr.c_str());
-                return false; // exit before window/renderer
-            } else {
-                LOGE("Path does not exist: %s", pathStr.c_str());
-            }
-        }
-    }
-    return true;
-}
-
-static void Stage_Initialization() {
-    LOGI("Stage: Initialization begin");
-
-    InitWindow(1280, 720, "Librebox Player 1.0.0");
+static void Stage_CreateWindow() {
+    const char* title = gOptions.mode == engine::RunMode::Server ? "Librebox Server 1.0.0"
+                      : gOptions.mode == engine::RunMode::Client ? "Librebox Player 1.0.0 (online)"
+                      : "Librebox Player 1.0.0";
+    InitWindow(1280, 720, title);
 
     // setup icons
     Image icon = {
@@ -166,46 +141,40 @@ static void Stage_Initialization() {
 
 
     LOGI("Raylib window initialized");
+}
+
+static void Stage_Initialization() {
+    Stage_CreateWindow();
 
     int selected = 0;
-    
-    if (!args) {
+    if (gOptions.paths.empty() && gOptions.mode == engine::RunMode::Standalone) {
         selected = LoaderMenu();
     }
 
-    g_game = std::make_shared<Game>();
-    g_game->Init();
+    if (!engine::Start(gOptions)) {
+        engine::RequestQuit();
+        return;
+    }
 
-    // load script if needed
-    if (selected > 0) {
-        const unsigned char* data = nullptr;
-        size_t len = 0;
-
-        switch (selected) {
-            case 1: data = preloaded_script_1; len = preloaded_script_1_len; break;
-            case 2: data = preloaded_script_2; len = preloaded_script_2_len; break;
-            case 3: data = preloaded_script_3; len = preloaded_script_3_len; break;
-            case 4: data = preloaded_script_4; len = preloaded_script_4_len; break;
-        }
-
-        if (data && len) {
-            auto script = std::make_shared<Script>(
-                "preloaded",
-                std::string(reinterpret_cast<const char*>(data), len)
-            );
-            if (g_game->workspace) {
-                script->SetParent(g_game->workspace);
-            }
-            script->Schedule();
-            LOGI("Scheduled preloaded script %d", selected);
-        }
+    const unsigned char* data = nullptr;
+    size_t length = 0;
+    switch (selected) {
+        case 1: data = preloaded_script_1; length = preloaded_script_1_len; break;
+        case 2: data = preloaded_script_2; length = preloaded_script_2_len; break;
+        case 3: data = preloaded_script_3; length = preloaded_script_3_len; break;
+        case 4: data = preloaded_script_4; length = preloaded_script_4_len; break;
+        default: break;
+    }
+    if (data && length) {
+        engine::RunScriptSource("preloaded", std::string(reinterpret_cast<const char*>(data), length));
+        LOGI("Scheduled preloaded script %d", selected);
     }
 
     g_camera = {};
     g_camera.up = {0.0f, 1.0f, 0.0f};
     g_camera.fovy = 70.0f;
     g_camera.projection = CAMERA_PERSPECTIVE;
-    if (g_game->workspace && g_game->workspace->camera) {
+    if (g_game && g_game->workspace && g_game->workspace->camera) {
         g_camera.position = g_game->workspace->camera->Position;
         g_camera.target   = g_game->workspace->camera->Target;
     } else {
@@ -213,96 +182,45 @@ static void Stage_Initialization() {
         g_camera.target   = {0, 2, 0};
     }
 
-    // init yaw/pitch from initial camera
-    if (!gAnglesInit) {
-        Vector3 f0 = Vector3Normalize(Vector3Subtract(g_camera.target, g_camera.position));
-        gYaw   = atan2f(f0.z, f0.x);
-        gPitch = asinf(Clamp(f0.y, -1.0f, 1.0f));
-        gAnglesInit = true;
-    }
-
-    // Load the place script
-    if (!gNoPlace) {
-        auto placeInitScript = std::make_shared<Script>("place", std::string(place_script, place_script_len));
-        placeInitScript->Schedule();
-    }
-
-    // Path handling (supports multiple --path)
-    if (!gPaths.empty()) {
-        namespace fs = std::filesystem;
-        for (const auto& pathStr : gPaths) {
-            fs::path p(pathStr);
-            if (fs::exists(p)) {
-                if (fs::is_regular_file(p)) {
-                    LoadAndScheduleScript(p.stem().string(), p.string()); // run regardless of extension
-                } else if (fs::is_directory(p)) {
-                    for (auto& entry : fs::directory_iterator(p)) {
-                        if (entry.is_regular_file() && entry.path().extension() == ".lua") {
-                            LoadAndScheduleScript(entry.path().stem().string(), entry.path().string());
-                        }
-                    }
-                } else {
-                    LOGE("Path is neither file nor directory: %s", pathStr.c_str());
-                }
-            } else {
-                // Already reported during preflight
-            }
-        }
-    }
-
-    LOGI("Stage: Initialization end");
+    // yaw/pitch from the initial camera
+    Vector3 forward = Vector3Normalize(Vector3Subtract(g_camera.target, g_camera.position));
+    gYaw   = atan2f(forward.z, forward.x);
+    gPitch = asinf(Clamp(forward.y, -1.0f, 1.0f));
 }
 
 static void Stage_Run() {
     LOGI("Stage: Run loop begin");
-    auto rs = std::dynamic_pointer_cast<RunService>(Service::Get("RunService"));
-    auto ls = std::dynamic_pointer_cast<Lighting>(Service::Get("Lighting"));
 
-    while (!WindowShouldClose()) {
-        const double now = GetTime();
+    while (!WindowShouldClose() && !engine::QuitRequested()) {
+        const double now = engine::Now();
         const double dt  = GetFrameTime();
 
-        lua_State* Lm = (g_game && g_game->luaScheduler) ? g_game->luaScheduler->GetMainState() : nullptr;
-        if (rs && Lm) {
-            rs->EnsureSignals();
-            if (rs->PreRender && !rs->PreRender->IsClosed()) {
-                lua_pushnumber(Lm, dt);
-                rs->PreRender->Fire(Lm, lua_gettop(Lm), 1);
-                lua_pop(Lm, 1);
-            }
-            if (rs->PreAnimation && !rs->PreAnimation->IsClosed()) {
-                lua_pushnumber(Lm, dt);
-                rs->PreAnimation->Fire(Lm, lua_gettop(Lm), 1);
-                lua_pop(Lm, 1);
-            }
-            if (rs->PreSimulation && !rs->PreSimulation->IsClosed()) {
-                lua_pushnumber(Lm, now);
-                lua_pushnumber(Lm, dt);
-                rs->PreSimulation->Fire(Lm, lua_gettop(Lm)-1, 2);
-                lua_pop(Lm, 2);
-            }
-
-            PhysicsSimulation();
-
-            if (rs->PostSimulation && !rs->PostSimulation->IsClosed()) {
-                lua_pushnumber(Lm, dt);
-                rs->PostSimulation->Fire(Lm, lua_gettop(Lm), 1);
-                lua_pop(Lm, 1);
-            }
-            if (rs->Heartbeat && !rs->Heartbeat->IsClosed()) {
-                lua_pushnumber(Lm, dt);
-                rs->Heartbeat->Fire(Lm, lua_gettop(Lm), 1);
-                lua_pop(Lm, 1);
-            }
-        }
-        if (g_game && g_game->luaScheduler)
-            g_game->luaScheduler->Step(GetTime(), dt);
+        engine::Tick(now, dt);
 
         // --- Input and camera ---
         float moveSpeed = 25.0f * dt;
         float rotSpeed  = 2.0f * dt;
 
-        // yaw/pitch
+        // Hold right mouse to look around. The cursor is captured while held
+        // and put back where it was on release, so it appears not to move.
+        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+            gMouseLookAnchor = GetMousePosition();
+            DisableCursor();
+            gMouseLook = true;
+        }
+        if (gMouseLook) {
+            if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+                Vector2 mouseDelta = GetMouseDelta();
+                gYaw   += mouseDelta.x * MOUSE_LOOK_SENSITIVITY;
+                gPitch -= mouseDelta.y * MOUSE_LOOK_SENSITIVITY;
+            } else {
+                EnableCursor();
+                SetMousePosition((int)gMouseLookAnchor.x, (int)gMouseLookAnchor.y);
+                gMouseLook = false;
+            }
+        }
+
+        // yaw/pitch (arrow keys still work)
         if (IsKeyDown(KEY_RIGHT)) gYaw   += rotSpeed;
         if (IsKeyDown(KEY_LEFT))  gYaw   -= rotSpeed;
         if (IsKeyDown(KEY_UP))    gPitch += rotSpeed;
@@ -328,10 +246,25 @@ static void Stage_Run() {
         if (IsKeyDown(KEY_S)) delta = Vector3Subtract(delta, Vector3Scale(forward, moveSpeed));
         if (IsKeyDown(KEY_D)) delta = Vector3Subtract(delta, Vector3Scale(right,   moveSpeed));
         if (IsKeyDown(KEY_A)) delta = Vector3Add(delta, Vector3Scale(right,   moveSpeed));
+        if (IsKeyDown(KEY_E)) delta = Vector3Add(delta, Vector3Scale(worldUp, moveSpeed));
+        if (IsKeyDown(KEY_Q)) delta = Vector3Subtract(delta, Vector3Scale(worldUp, moveSpeed));
 
         g_camera.position = Vector3Add(g_camera.position, delta);
         g_camera.target   = Vector3Add(g_camera.position, forward);
         g_camera.up       = up;
+
+        // --- Multiplayer: show where we are, F / left click throws a block ---
+        const Vector3Game camPos = Vector3Game::fromRay(g_camera.position);
+        const Vector3Game camLook = Vector3Game::fromRay(forward);
+        const bool fire = IsKeyPressed(KEY_F) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        const engine::RunMode mode = engine::CurrentOptions().mode;
+        if (mode == engine::RunMode::Server && g_game && g_game->workspace) {
+            engine::Server().SetHostView(*g_game->workspace, camPos, camLook);
+            if (fire) engine::Server().Fire(*g_game->workspace, camPos, camLook);
+        } else if (mode == engine::RunMode::Client && g_game && g_game->workspace) {
+            engine::Client().Update(*g_game->workspace, now, dt, camPos, camLook);
+            if (fire) engine::Client().Fire(camPos, camLook);
+        }
 
         RenderFrame(g_camera);
     }
@@ -340,49 +273,81 @@ static void Stage_Run() {
 }
 
 static void Cleanup() {
-    LOGI("Cleanup begin");
-    if (g_game) {
-        g_game->Shutdown();
-        g_game.reset();
-    }
-    CloseWindow();
-    LOGI("Cleanup end");
+    engine::Stop();
+    if (IsWindowReady()) CloseWindow();
+}
+
+static void PrintUsage() {
+    LOGI("Usage: LibreboxPlayer [script.lua] [options]");
+    LOGI("  --server                host a game you also play in");
+    LOGI("  --connect <host[:port]> join a server");
+    LOGI("  --target-fps <n>        cap the frame rate");
+    engine::PrintSharedUsage();
+    LOGI("For a dedicated server with no window, use LibreboxServer.");
 }
 
 int main(int argc, char** argv) {
+    // Unbuffered so logs survive the process being killed or piped to a file.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
+    SetTraceLogCallback(RaylibLog);
+
     for (int i = 1; i < argc; i++) {
-        if (std::strcmp(argv[i], "--target-fps") == 0 && i + 1 < argc) {
-            gTargetFPS = std::atoi(argv[++i]);
-        } else if (std::strcmp(argv[i], "--path") == 0 && i + 1 < argc) {
-            gPaths.push_back(argv[++i]);
-            args = true;
-        } else if (std::strcmp(argv[i], "--no-place") == 0) {
-            gNoPlace = true;
-        } else if (i == 1) {
-            // first non-flag argument
-            std::string arg = argv[i];
-            if (arg.find(' ') == std::string::npos &&
-                arg.size() > 4 &&
-                arg.rfind(".lua") == arg.size() - 4) {
-                gPaths.push_back(arg);
-                args = true;
+        std::string error;
+        if (engine::ParseSharedOption(argc, argv, i, gOptions, error)) {
+            if (!error.empty()) {
+                LOGE("%s", error.c_str());
+                return EXIT_FAILURE;
             }
+        } else if (std::strcmp(argv[i], "--target-fps") == 0 && i + 1 < argc) {
+            gTargetFPS = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--server") == 0) {
+            gOptions.mode = engine::RunMode::Server;
+        } else if (std::strcmp(argv[i], "--headless") == 0) {
+            LOGE("--headless has moved: run LibreboxServer instead");
+            return EXIT_FAILURE;
+        } else if (std::strcmp(argv[i], "--connect") == 0 && i + 1 < argc) {
+            gOptions.mode = engine::RunMode::Client;
+            std::string target = argv[++i];
+            auto colon = target.rfind(':');
+            if (colon != std::string::npos) {
+                int port = std::atoi(target.c_str() + colon + 1);
+                if (port <= 0 || port > 65535) {
+                    LOGE("Invalid port in '%s'", target.c_str());
+                    return EXIT_FAILURE;
+                }
+                gOptions.port = static_cast<uint16_t>(port);
+                target.resize(colon);
+            }
+            gOptions.connectHost = target;
+        } else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
+            PrintUsage();
+            return 0;
+        } else if (argv[i][0] != '-') {
+            // A bare script path, e.g. dragging a .lua onto the exe.
+            gOptions.paths.push_back(argv[i]);
+        } else {
+            LOGE("Unknown option '%s' (see --help)", argv[i]);
+            return EXIT_FAILURE;
         }
     }
 
-    Stage_ConfigInitialization();
-
-    if (!Preflight_ValidatePaths()) {
-        return EXIT_FAILURE; // print error then exit before window/renderer
-    }
+    if (!engine::ValidatePaths(gOptions)) return EXIT_FAILURE;
 
     LOGI("-----------------------------");
-    LOGI("Librebox Player (Client)");
+    LOGI(gOptions.mode == engine::RunMode::Server ? "Librebox Player (hosting)" : "Librebox Player");
     LOGI("License: MIT license");
     LOGI("Author: Librebox Developers");
     LOGI("-----------------------------");
 
+    engine::InstallQuitHandlers(engine::RequestQuit);
+    engine::InstallCrashHandlers();
+
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    std::atexit(&Cleanup);
+
     Stage_Initialization();
+    if (engine::QuitRequested()) return EXIT_FAILURE;
 
     if (gTargetFPS > 0) {
         SetTargetFPS(gTargetFPS);

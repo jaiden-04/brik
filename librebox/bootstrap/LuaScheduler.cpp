@@ -1,4 +1,6 @@
 // ================== bootstrap/LuaScheduler.cpp ==================
+#include <cmath>
+#include "core/runtime/Clock.h"
 #include "bootstrap/LuaScheduler.h"
 #include "bootstrap/instances/BaseScript.h"
 #include "core/logging/Logging.h"
@@ -153,7 +155,7 @@ void LuaScheduler::AddScript(const std::shared_ptr<BaseScript>& script,
     st.co           = co;
     st.wakeTime     = 0.0;
     st.nextFrame    = false;
-    st.lastResumeTime = GetTime();
+    st.lastResumeTime = engine::Now();
     st.passDelta    = false;
     st.resumeDelta  = 0.0;
     st.firstResume  = true;
@@ -201,7 +203,7 @@ void LuaScheduler::ScheduleTaskNextFrame(lua_State* co, int registryRef, int ini
     st.registryRef  = registryRef;
     st.nextFrame    = true;
     st.wakeTime     = 0.0;
-    st.lastResumeTime = GetTime();
+    st.lastResumeTime = engine::Now();
     st.passDelta    = false;
     st.resumeDelta  = 0.0;
     st.firstResume  = true;
@@ -217,7 +219,7 @@ void LuaScheduler::ScheduleTaskAt(lua_State* co, int registryRef, double wakeTim
     st.registryRef  = registryRef;
     st.nextFrame    = false;
     st.wakeTime     = wakeTimeAbs;
-    st.lastResumeTime = GetTime();
+    st.lastResumeTime = engine::Now();
     st.passDelta    = false;
     st.resumeDelta  = 0.0;
     st.firstResume  = true;
@@ -379,7 +381,7 @@ void LuaScheduler::Step(double now, double /*dt*/) {
             st.status = Status::Error;
         }
 
-        if ((resumes & 7) == 0) t = GetTime();
+        if ((resumes & 7) == 0) t = engine::Now();
     }
 
     // Resume TASK coroutines
@@ -447,6 +449,6 @@ void LuaScheduler::Step(double now, double /*dt*/) {
             tasks.erase(it);
         }
 
-        if ((resumes & 7) == 0) t = GetTime();
+        if ((resumes & 7) == 0) t = engine::Now();
     }
 }

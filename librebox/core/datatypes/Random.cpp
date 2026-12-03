@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include "Random.h"
 #include <random>
 #include <cmath>

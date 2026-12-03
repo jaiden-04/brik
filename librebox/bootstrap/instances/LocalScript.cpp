@@ -11,7 +11,7 @@ static Instance::Registrar _reg_localscript("LocalScript", [] {
 LocalScript::LocalScript(std::string name)
     : BaseScript(std::move(name), InstanceClass::LocalScript) {
     SetRunContext(RunContext::Client);
-    LOGI("LocalScript created '%s'", Name.c_str());
+    LOGD("LocalScript created '%s'", Name.c_str());
 }
 
 LocalScript::LocalScript(std::string name, std::string source)

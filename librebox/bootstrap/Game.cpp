@@ -36,7 +36,7 @@ void Game::Init() {
     }
 
     // --- Precreate core services under 'game'
-    const char* defaults[] = { "Workspace", "RunService", "Lighting" };
+    const char* defaults[] = { "Workspace", "RunService", "Lighting", "ReplicatedStorage", "ServerStorage" };
     for (const char* n : defaults) {
         Service::Create(n);
     }

@@ -11,7 +11,7 @@ static Instance::Registrar _reg_script("Script", [] {
 Script::Script(std::string name)
     : BaseScript(std::move(name), InstanceClass::Script) {
     SetRunContext(RunContext::Server);
-    LOGI("Script created '%s'", Name.c_str());
+    LOGD("Script created '%s'", Name.c_str());
 }
 
 Script::Script(std::string name, std::string source)

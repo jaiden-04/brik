@@ -9,7 +9,7 @@ extern std::shared_ptr<Game> g_game;
 
 BaseScript::BaseScript(std::string name, InstanceClass cls)
     : LuaSourceContainer(std::move(name), cls) {
-    LOGI("BaseScript created '%s'", Name.c_str());
+    LOGD("BaseScript created '%s'", Name.c_str());
 }
 
 BaseScript::~BaseScript() { LOGI("~BaseScript '%s'", Name.c_str()); }

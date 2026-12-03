@@ -3,6 +3,7 @@
 
 // ================== Includes ==================
 
+#include "core/runtime/Clock.h"
 #include "ScriptingAPI.h"
 #include "bootstrap/Instance.h"
 #include "Game.h"
@@ -512,17 +513,7 @@ static int l_instance_newindex(lua_State* L) {
 
     // Name
     if (key[0] == 'N' && std::strcmp(key, "Name") == 0) {
-        const char* newName = luaL_checkstring(L, 3);
-        if (inst->Name != newName) {
-            if (auto p = inst->Parent.lock()) {
-                auto it = p->ChildrenByName.find(inst->Name);
-                if (it != p->ChildrenByName.end() && it->second.get() == inst.get()) {
-                    p->ChildrenByName.erase(it);
-                }
-                p->ChildrenByName[newName] = inst;
-            }
-            inst->Name = newName;
-        }
+        inst->SetName(luaL_checkstring(L, 3));
         return 0;
     }
 
@@ -553,7 +544,7 @@ static int l_instance_newindex(lua_State* L) {
 
 static int l_Instance_new(lua_State* L) {
     const char* typeName = luaL_checkstring(L, 1);
-    LOGI("Lua Instance.new('%s')", typeName);
+    LOGD("Lua Instance.new('%s')", typeName);
     Lua_PushInstance(L, Instance::New(typeName));
     return 1;
 }
@@ -568,11 +559,11 @@ static int l_wait(lua_State* L) {
     Script* self = (Script*)lua_getthreaddata(L);
     if (g_game && g_game->luaScheduler) {
         if (self) {
-            if (seconds > 0.0) g_game->luaScheduler->SetWaitAbs(self, GetTime() + seconds);
+            if (seconds > 0.0) g_game->luaScheduler->SetWaitAbs(self, engine::Now() + seconds);
             else               g_game->luaScheduler->SetWaitNextFrame(self);
         } else {
             // inside a task thread
-            if (seconds > 0.0) g_game->luaScheduler->SetTaskWaitAbs(L, GetTime() + seconds);
+            if (seconds > 0.0) g_game->luaScheduler->SetTaskWaitAbs(L, engine::Now() + seconds);
             else               g_game->luaScheduler->SetTaskWaitNextFrame(L);
         }
     }
@@ -638,7 +629,7 @@ static int l_task_delay(lua_State* L) {
     lua_xmove(L, co, nstack);
 
     // Schedule for the future
-    g_game->luaScheduler->ScheduleTaskAt(co, ref, GetTime() + std::max(0.0, seconds), argc);
+    g_game->luaScheduler->ScheduleTaskAt(co, ref, engine::Now() + std::max(0.0, seconds), argc);
 
     // Return the thread
     lua_getref(LM, ref);
