@@ -94,9 +94,6 @@ static int LoaderMenu(int padding = 38, int gap = 10,
                      padding + 15, y + (boxH/2 - 10), 28, fg);
         }
 
-        int creditsY = baseY + optionCount * (boxH + gap) + 40;
-        DrawText("Brik, based on Librebox", padding, creditsY, 20, RED);
-
         EndDrawing();
 
         if (IsKeyPressed(KEY_ONE))   { choice = 1; break; }
@@ -337,7 +334,6 @@ int main(int argc, char** argv) {
     LOGI("-----------------------------");
     LOGI(gOptions.mode == engine::RunMode::Server ? "Brik Player (hosting)" : "Brik Player");
     LOGI("License: MIT license");
-    LOGI("Based on Librebox by the Librebox Developers");
     LOGI("-----------------------------");
 
     engine::InstallQuitHandlers(engine::RequestQuit);

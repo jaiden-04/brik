@@ -1,6 +1,4 @@
 # Brik Engine (demo)
-Brik is based on [Librebox](https://github.com/Librebox-Developers/Librebox), an MIT-licensed Luau engine by the Librebox Developers.
-
 ## Open-source Luau 3D engine (API-compatible)
 
 <div style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px;">
@@ -190,9 +188,6 @@ Not there yet: clients don't run scripts, so there are no `LocalScript`s or
 servers only for players you trust.
 
 ### Licenses
-Brik is a fork of Librebox, licensed under the MIT License.  
-Copyright (c) 2025 Librebox Developers.
-
 This project uses:
 
 - Luau, licensed under the MIT License.  
