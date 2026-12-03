@@ -1,0 +1,6 @@
+# Build output
+librebox/build/
+librebox/dist/
+librebox/luau/build/
+librebox/build-linux/
+librebox/dist-linux/
