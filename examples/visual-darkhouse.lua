@@ -1,5 +1,5 @@
 -- "The Dark House"
--- Why is Librebox's default example called that?
+-- Why is Brik's default example called that?
 -- Because I haven't implemented lighting within confined areas yet.
 -- Haha.
 

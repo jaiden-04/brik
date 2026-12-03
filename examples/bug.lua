@@ -7,4 +7,4 @@ game:Destroy()
 -- B: Causes error
 -- C: Destroys application
 
--- Remember, Librebox is in its early stages!
+-- Remember, Brik is in its early stages!

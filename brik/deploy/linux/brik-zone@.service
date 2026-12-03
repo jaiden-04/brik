@@ -1,0 +1,30 @@
+# One Brik zone server. The instance name is the zone:
+#   systemctl enable --now brik-zone@dovedale-central
+# reads /etc/brik/dovedale-central.env and runs from /srv/brik/dovedale-central.
+[Unit]
+Description=Brik zone server (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=brik
+Group=brik
+EnvironmentFile=/etc/brik/%i.env
+WorkingDirectory=/srv/brik/%i
+# journald already timestamps each line.
+ExecStart=/opt/brik/BrikServer --zone %i --no-timestamps $BRIK_ARGS
+# SIGTERM lets the server disconnect players before exiting.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/brik/%i
+
+[Install]
+WantedBy=multi-user.target

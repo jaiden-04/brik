@@ -7,7 +7,7 @@
 	- a three-car train running up and down a 4,000 stud track
 	- scenery spread over 6,000 x 6,000 studs, so streaming has work to do
 
-	Run it on a server, then join with players or LibreboxBot.
+	Run it on a server, then join with players or BrikBot.
 ]]
 
 local RunService = game:GetService("RunService")

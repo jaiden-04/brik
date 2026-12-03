@@ -1,17 +1,5 @@
-# Librebox Engine (demo)
-<div style="display:flex; align-items:center; gap:20px; margin:10px 0;">
-  <a href="https://discord.gg/N66awhg7" style="text-decoration:none;">
-    <img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Discord"/>
-  </a>
-  <a href="https://github.com/librebox-devs/librebox-demo/releases" style="text-decoration:none;">
-    <img src="https://img.shields.io/badge/Download_Releases-000000?logo=github&logoColor=white&style=for-the-badge" alt="Download Releases"/>
-  </a>
-</div>
-
-<br/>
-<p>
-  <img src="repo/LibreboxLogo.png" alt="Alt text" width="350"/>
-</p>
+# Brik Engine (demo)
+Brik is based on [Librebox](https://github.com/Librebox-Developers/Librebox), an MIT-licensed Luau engine by the Librebox Developers.
 
 ## Open-source Luau 3D engine (API-compatible)
 
@@ -23,11 +11,11 @@
 </div>
 <img src="repo/example6.gif" alt="Demo gif" width="256"/>
 
-### What is Librebox?
-Librebox is an open-source game engine powered by Luau. It delivers a sandbox-style API and development model inspired by popular sandbox engines, so existing Luau code runs with minimal changes.
+### What is Brik?
+Brik is an open-source game engine powered by Luau. It delivers a sandbox-style API and development model inspired by popular sandbox engines, so existing Luau code runs with minimal changes.
 
-### Why Librebox?
-Librebox gives developers full agency over their games - from the code to the engine. Build immersive experiences with a familiar interface while maintaining complete ownership of your platform.
+### Why Brik?
+Brik gives developers full agency over their games - from the code to the engine. Build immersive experiences with a familiar interface while maintaining complete ownership of your platform.
 
 ### Example
 
@@ -50,13 +38,13 @@ rs.RenderStepped:Connect(function(dt)
 end)
 ```
 ```
-> ./LibreboxPlayer.exe examples/part_example.lua
+> ./BrikPlayer.exe examples/part_example.lua
 ```
 <img src="repo/example3.gif" alt="Demo gif" width="256"/>
 
 ### Compatibility
 
-Librebox is currently in demo stage (it implements a limited subset of its planned API), but here is what is supported:
+Brik is currently in demo stage (it implements a limited subset of its planned API), but here is what is supported:
 
 - Basic scene rendering
   - Lighting, shadows, ambient, skybox
@@ -98,24 +86,21 @@ Librebox is currently in demo stage (it implements a limited subset of its plann
 - Window handling and fullscreen optimization
 ---
 
-### Download
-[Download releases here.](https://github.com/librebox-devs/librebox-demo/releases)
-
 ### To Be Added
 
-Of course, this is just a rendering demo. Librebox is extensible and easily supports the additions of new services and features. 
+Of course, this is just a rendering demo. Brik is extensible and easily supports the additions of new services and features. 
 
-In the next release, we will incorporate `UserInputService` and `StarterPlayer`, turning Librebox into an actual interactive engine.
+In the next release, we will incorporate `UserInputService` and `StarterPlayer`, turning Brik into an actual interactive engine.
 
 ### Platforms
-Librebox currently supports Windows, but **can easily be ported anywhere**. The only dependencies are 'raylib' -- and raylib is already cross-platform.
+Brik currently supports Windows, but **can easily be ported anywhere**. The only dependencies are 'raylib' -- and raylib is already cross-platform.
 
 * Windows 7+ (`.exe`)
-  * Standalone executable (LibreboxPlayer.exe)
+  * Standalone executable (BrikPlayer.exe)
   
 ### Future Support
 
-Right now, Librebox compatibility is limited. This is currently a demo (not even a release!). In future releases, you can expect the following:
+Right now, Brik compatibility is limited. This is currently a demo (not even a release!). In future releases, you can expect the following:
 
 * Physics
   * Collision events, aspects
@@ -129,28 +114,28 @@ Right now, Librebox compatibility is limited. This is currently a demo (not even
 And, in the future.
 * Replication support (and Servers)
 
-Librebox is on its way to becoming a fully fledged engine -- just like Godot, or Unity, you can transfer your current Lua skills into Librebox, and create **games you own.**
+Brik is on its way to becoming a fully fledged engine -- just like Godot, or Unity, you can transfer your current Lua skills into Brik, and create **games you own.**
 
-### The future of Librebox
+### The future of Brik
 
 In future releases, it could be entirely possible to:
 
-* Create a game within the Librebox Editor (assets and scripts)
-* Deploy a Librebox server (just like a Minecraft server)
+* Create a game within the Brik Editor (assets and scripts)
+* Deploy a Brik server (just like a Minecraft server)
 * Implement your own monetization
 * Get the full user experience, and professional game development
   * No platform dependency
 * Use your own APIs or rewrite the source code
 
-This is entirely feasible, and, in fact, a good point for the existence of Librebox. However, what we'd like to implement first is full client compatiblity (proper rendering, APIs). Then, this makes it easier to move on to servers.
+This is entirely feasible, and, in fact, a good point for the existence of Brik. However, what we'd like to implement first is full client compatiblity (proper rendering, APIs). Then, this makes it easier to move on to servers.
 
-And best of all, it is copyright free and open source (Librebox is just an environment.) 
+And best of all, it is copyright free and open source (Brik is just an environment.) 
 
 ### Usage and Documentation
 
 I'll add this ASAP. For building dependencies, use the 'build_dependencies.bat' script, and for building the engine, `build_engine.bat`
 For the .exe, you can specify a path either as the first argument (lua script only), or as ``--path`` (script or folder). 
-LibreboxPlayer.exe includes three arguments: ``--no-place``, ``--target-fps``, and ``--path``.
+BrikPlayer.exe includes three arguments: ``--no-place``, ``--target-fps``, and ``--path``.
 
 ``--no-place``: (FLAG) Does not execute the default place initialization script (this includes the Baseplate.)
 ``--target-fps``: Strict the FPS to a certain value (default monitor refresh rate)
@@ -158,26 +143,26 @@ LibreboxPlayer.exe includes three arguments: ``--no-place``, ``--target-fps``, a
 
 ### Multiplayer and physics
 
-Librebox builds three programs:
+Brik builds three programs:
 
 | Program | What it is |
 | --- | --- |
-| `LibreboxPlayer` | The game window. Plays alone, hosts a game you also play in, or joins one. |
-| `LibreboxServer` | A dedicated server with no window or GPU needs. Builds on Windows and Linux. |
-| `LibreboxBot` | A headless test player for checking and load-testing servers. |
+| `BrikPlayer` | The game window. Plays alone, hosts a game you also play in, or joins one. |
+| `BrikServer` | A dedicated server with no window or GPU needs. Builds on Windows and Linux. |
+| `BrikBot` | A headless test player for checking and load-testing servers. |
 
 ```
-> ./LibreboxServer --path mygame/ --zone central          # dedicated server
-> ./LibreboxPlayer --server --path mygame/                # host with a window (you play too)
-> ./LibreboxPlayer --connect 192.168.1.20                 # join (default port 53640)
-> ./LibreboxBot --connect 192.168.1.20 --orbit 500        # a test player that flies in circles
+> ./BrikServer --path mygame/ --zone central          # dedicated server
+> ./BrikPlayer --server --path mygame/                # host with a window (you play too)
+> ./BrikPlayer --connect 192.168.1.20                 # join (default port 53640)
+> ./BrikBot --connect 192.168.1.20 --orbit 500        # a test player that flies in circles
 ```
 
 Server options (`--help` lists them all): `--port`, `--max-players`,
 `--stream-radius <studs>` (default 1024; 0 sends everything), `--tick-rate`,
 `--physics-threads` (the server defaults to 0: everything on one core) and
 `--log-level`. Linux builds and Proxmox LXC deployment are covered in
-[librebox/deploy/linux](librebox/deploy/linux/README.md).
+[brik/deploy/linux](brik/deploy/linux/README.md).
 
 The server runs every script and the physics. It replicates the instance tree
 under `Workspace`, `Lighting` and `ReplicatedStorage` (parts, folders, models
@@ -205,6 +190,9 @@ Not there yet: clients don't run scripts, so there are no `LocalScript`s or
 servers only for players you trust.
 
 ### Licenses
+Brik is a fork of Librebox, licensed under the MIT License.  
+Copyright (c) 2025 Librebox Developers.
+
 This project uses:
 
 - Luau, licensed under the MIT License.  
@@ -217,10 +205,7 @@ This project uses:
   Copyright (c) 2002-2024 Lee Salzman.
 
 ### Legal Notice
-> Librebox is an independent open-source project. It is not affiliated with or sponsored by any commercial platform. All names and references are for interoperability only. Librebox uses no third-party source code, assets, or proprietary materials.
-
-### Contact
-You can send requests or questions at ``librebox.developers@gmail.com``.
+> Brik is an independent open-source project. It is not affiliated with or sponsored by any commercial platform. All names and references are for interoperability only. Brik uses no proprietary source code or assets; the open-source libraries it includes are listed above.
 
 ---
-##### "LIBREBOX IS JUST AN ENVIRONMENT"
+##### "BRIK IS JUST AN ENVIRONMENT"
