@@ -156,6 +156,54 @@ LibreboxPlayer.exe includes three arguments: ``--no-place``, ``--target-fps``, a
 ``--target-fps``: Strict the FPS to a certain value (default monitor refresh rate)
 ``--path``: Path to script
 
+### Multiplayer and physics
+
+Librebox builds three programs:
+
+| Program | What it is |
+| --- | --- |
+| `LibreboxPlayer` | The game window. Plays alone, hosts a game you also play in, or joins one. |
+| `LibreboxServer` | A dedicated server with no window or GPU needs. Builds on Windows and Linux. |
+| `LibreboxBot` | A headless test player for checking and load-testing servers. |
+
+```
+> ./LibreboxServer --path mygame/ --zone central          # dedicated server
+> ./LibreboxPlayer --server --path mygame/                # host with a window (you play too)
+> ./LibreboxPlayer --connect 192.168.1.20                 # join (default port 53640)
+> ./LibreboxBot --connect 192.168.1.20 --orbit 500        # a test player that flies in circles
+```
+
+Server options (`--help` lists them all): `--port`, `--max-players`,
+`--stream-radius <studs>` (default 1024; 0 sends everything), `--tick-rate`,
+`--physics-threads` (the server defaults to 0: everything on one core) and
+`--log-level`. Linux builds and Proxmox LXC deployment are covered in
+[librebox/deploy/linux](librebox/deploy/linux/README.md).
+
+The server runs every script and the physics. It replicates the instance tree
+under `Workspace`, `Lighting` and `ReplicatedStorage` (parts, folders, models
+and attributes; scripts and `ServerStorage` stay on the server):
+
+- Only changes are sent, as they happen, so a large still map costs nothing per tick.
+- Each player is sent the parts within the stream radius of their camera; a
+  part and everything inside it arrive and leave together.
+- Moving parts are sent unreliably at 30 Hz (about 22 bytes each); the first
+  and last move of each burst go reliably. Players render 0.1 s behind the
+  server and interpolate, so motion is smooth.
+- Joining players are sent the map at up to ~720 KB/s rather than all at once.
+- Clients announce their protocol version and get a clear message if it doesn't
+  match; stopping a server (Ctrl+C, SIGTERM) tells everyone it is shutting down.
+
+Physics uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics). Unanchored
+parts fall and collide; `Anchored`, `CanCollide`, `Shape` and
+`AssemblyLinearVelocity` (alias `Velocity`) can be set from scripts. Gravity is
+196.2 studs/s². `Part.Shape` takes `"Block"`, `"Ball"`, `"Cylinder"` (along X)
+or `"Wedge"` (slope falling towards -Z); `Enum.PartType.<Shape>` written as a
+string is accepted too. See `examples/shapes.lua` and `examples/replication-test.lua`.
+
+Not there yet: clients don't run scripts, so there are no `LocalScript`s or
+`RemoteEvent`s, and no `Players` service. There is no authentication: run
+servers only for players you trust.
+
 ### Licenses
 This project uses:
 
@@ -163,6 +211,10 @@ This project uses:
   Copyright (c) 2025 Roblox Corporation.  
 - raylib, licensed under the zlib/libpng License.  
   Copyright (c) 2013-2025 Ramon Santamaria and contributors.
+- Jolt Physics, licensed under the MIT License.  
+  Copyright (c) 2021 Jorrit Rouwe.
+- ENet, licensed under the MIT License.  
+  Copyright (c) 2002-2024 Lee Salzman.
 
 ### Legal Notice
 > Librebox is an independent open-source project. It is not affiliated with or sponsored by any commercial platform. All names and references are for interoperability only. Librebox uses no third-party source code, assets, or proprietary materials.
