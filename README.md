@@ -1,12 +1,12 @@
 # Brik
 
-Brik is a 3D game engine scripted in [Luau](https://luau.org), with an API
-modelled on Roblox so existing Luau code ports with few changes. It runs
-games on your own infrastructure: a dedicated server simulates the world
-and players join it with a lightweight client.
+Brik is a 3D game engine scripted in [Luau](https://luau.org), with a
+familiar instance-and-service API so existing Luau code ports with few
+changes. It runs games on your own infrastructure: a dedicated server
+simulates the world and players join it with a lightweight client.
 
 Brik is in early development. It runs scenes of parts with physics and
-multiplayer; much of the wider Roblox API is still missing (see
+multiplayer; much of the API is still to come (see
 [Not yet supported](#not-yet-supported)).
 
 ## Programs
@@ -83,9 +83,8 @@ alone). Supported so far:
 
 Physics uses [Jolt](https://github.com/jrouwe/JoltPhysics). Unanchored parts
 fall, collide and come to rest; anchored parts stay put, and push other
-parts aside when a script moves them. Gravity is 196.2 studs/s², as in
-Roblox. Only the server (or a player running alone) simulates; clients show
-the result.
+parts aside when a script moves them. Gravity is 196.2 studs/s². Only the
+server (or a player running alone) simulates; clients show the result.
 
 ## Multiplayer
 
@@ -188,10 +187,7 @@ server's machine.
 
 Brik is released under the MIT License; see [LICENSE](LICENSE). It includes:
 
-- Luau, MIT License. Copyright (c) 2025 Roblox Corporation.
+- Luau, MIT License (see [brik/luau/LICENSE.txt](brik/luau/LICENSE.txt)).
 - raylib, zlib/libpng License. Copyright (c) 2013-2025 Ramon Santamaria and contributors.
 - Jolt Physics, MIT License. Copyright (c) 2021 Jorrit Rouwe.
 - ENet, MIT License. Copyright (c) 2002-2024 Lee Salzman.
-
-Brik is an independent project, not affiliated with or endorsed by Roblox
-Corporation. Roblox API names are used only for compatibility.
